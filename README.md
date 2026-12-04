@@ -197,3 +197,12 @@ npm test                  # node --test, no packages
 ./sync.sh                 # copies mods/automation into ~/.config/herdr-app/mods/automation, keeping its settings
 herdr-app check ~/.config/herdr-app/mods/automation
 ```
+
+## Credits
+
+- [settings.js](mods/automation/settings.js) comes from Better Alerts in [munza/herdr-mods](https://github.com/munza/herdr-mods) by Tawsif Aqib, Apache-2.0. Its settings are edited with Better Config from the same repository.
+- [automation.svg](mods/automation/automation.svg) is adapted from the alarm-clock icon of [Lucide](https://lucide.dev), ISC.
+
+## License
+
+Apache-2.0: see [LICENSE](LICENSE) and [NOTICE](NOTICE).

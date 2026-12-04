@@ -2,6 +2,8 @@
 
 A Herdr mod that starts a coding agent or a script when its Trigger fires (a schedule, Run now, an agent's status, a git commit), opens each Run as a tab in the `Automations` space, and keeps a history of every Run. Judge any addition by whether it helps a person hand recurring work to an agent and check what came back.
 
+![Automations](preview.png)
+
 ## Install
 
 You are the agent installing it. Read `~/.config/herdr-app/AGENTS.md` first. Do each step, then check.

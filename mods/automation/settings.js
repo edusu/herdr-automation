@@ -1,8 +1,10 @@
 // settings.js: a mod's preferences from the `settings` key of its installed
 // mod.json, merged over the defaults its code ships with. Herdr reloads the
 // mod when that file is saved, so an edit applies at once. Unknown keys and
-// values of the wrong type are reported, never fatal. Shared byte for byte
-// between the mods in this repository.
+// values of the wrong type are reported, never fatal.
+//
+// Copied from Better Alerts in https://github.com/munza/herdr-mods, Copyright
+// 2026 Tawsif Aqib, Apache-2.0. Only this header comment differs; see NOTICE.
 import { readTextFile, appHome } from "herdr";
 
 const UNITS = { ms: 1, s: 1000, m: 60000, h: 3600000 };
