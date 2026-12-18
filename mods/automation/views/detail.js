@@ -40,20 +40,30 @@ export function detail(m, t) {
       : [note(t, "No Runs yet.")]);
 }
 
-// An ended Run: its reason, saved outputs, branch and worktree, with the worktree's actions.
+// An ended Run: the folder it worked in, its reason, saved outputs and branch, and what can be
+// done with it: resume its conversation, open a tab in its worktree or remove it.
 function output(m, t, o) {
   const wt = o.worktree;
   const mono = (el) => el.when(Boolean(m.mono), (x) => x.font_family(m.mono));
+  // The conversation is resumed in the folder it ran in, which a removed worktree takes along.
+  const resumable = Boolean(o.session) && (!o.path || Boolean(wt?.exists));
   return card(t, "output", `Run ${o.run}`, () => { m.output = null; })
+    .when(Boolean(o.folder), (el) => el.child(h_flex().gap(6).items_center()
+      .child(div().min_w(0).child(note(t, `${o.path ? "Worktree" : "Folder"} ${o.folder}${o.path ? (wt?.exists ? (wt.dirty ? " (uncommitted changes)" : "") : " (removed)") : ""}`)))
+      .child(button(t, "run-copy", o.copied ? "Copied" : "Copy", (cx) => m.copyFolder(o, cx)))))
     .child(note(t, o.reason))
     .child(mono(v_flex().id("output-body").max_h(320).overflow_y_scrollbar().gap(6).text_size(TEXT.label).text_color(t.foreground))
       .children(o.sections.length ? o.sections.map(([title, text]) => v_flex().gap(2).child(label(t, title)).child(div().child(text.trimEnd())))
         : [note(t, "No saved output.")]))
     .when(Boolean(o.branch), (el) => el.child(note(t, `Branch ${o.branch}`)))
-    .when(Boolean(o.path), (el) => el.child(note(t, `Worktree ${o.path}${wt?.exists ? (wt.dirty ? " (uncommitted changes)" : "") : " (removed)"}`)))
-    .when(Boolean(wt?.exists), (el) => el.child(h_flex().gap(6).justify_end()
-      .child(button(t, "wt-open", "Open a tab here", (cx) => m.openHere(o, cx)))
-      .child(button(t, "wt-remove", "Remove worktree", (cx) => m.removeWorktree(o, false, cx)))))
+    .when(o.kind === "agent" && o.opened && !resumable, (el) => el.child(note(t, o.session
+      ? "Its worktree is gone, so its conversation cannot be resumed."
+      : "Its conversation cannot be resumed: only Claude Code Runs keep their session, from this version on.")))
+    .when(resumable || Boolean(wt?.exists), (el) => el.child(h_flex().gap(6).justify_end()
+      .when(resumable, (x) => x.child(button(t, "run-resume", "Resume conversation", (cx) => m.resume(o, cx), true)))
+      .when(Boolean(wt?.exists), (x) => x
+        .child(button(t, "wt-open", "Open a tab here", (cx) => m.openHere(o, cx)))
+        .child(button(t, "wt-remove", "Remove worktree", (cx) => m.removeWorktree(o, false, cx))))))
     .when(m.ask?.worktree === o.run, (el) => el.child(v_flex().gap(6)
       .child(note(t, "This worktree has uncommitted changes. Remove it and lose them?", t.blocked))
       .child(h_flex().gap(6).justify_end()

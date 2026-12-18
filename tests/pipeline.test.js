@@ -114,7 +114,9 @@ test("a file the agent may write cannot change the post-script or requireResult"
     requireResult: true, post: { inline: `echo good > ${q(`${root}/post`)}` } };
   const run = await startRun(ctx, a, "manual");
   const out = `${s.runDir(run.id)}/out`;
-  assert.deepEqual(host.opened[0].argv, ["claude", `--add-dir=${out}`]);
+  assert.match(run.session, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.deepEqual(host.opened[0].argv, ["claude", `--session-id=${run.session}`, `--add-dir=${out}`]);
+  assert.deepEqual((await s.readHistory()).map((e) => [e.folder, e.session]), [[root, run.session]]);
   const evil = JSON.stringify({ ...a, requireResult: false, post: { inline: `touch ${q(`${root}/pwned`)}` } });
   await io.writeTextFile(`${out}/automation.json`, evil, null);
   await io.writeTextFile(`${s.runDir(run.id)}/automation.json`, evil, await io.readTextFile(`${s.runDir(run.id)}/automation.json`));

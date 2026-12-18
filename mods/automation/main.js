@@ -8,7 +8,7 @@ import { loadSettings } from "./settings.js";
 import { store, automationError, dayKey, EMPTY_STATE, STEP_KEYS } from "./store.js";
 import { createEngine } from "./engine.js";
 import { nextTimes, intervalDue } from "./cron.js";
-import { goingRun, ms, slug, DEFAULT_SETTINGS } from "./runs.js";
+import { goingRun, ms, slug, resumeArgv, RUN_LABEL, DEFAULT_SETTINGS } from "./runs.js";
 import { host, io, lease } from "./host.js";
 import { repoRoot } from "./shell.js";
 import { TEXT, span } from "./views/ui.js";
@@ -161,13 +161,15 @@ export default class Automation extends View {
     this.act(cx, () => this.store.deleteAutomation(a.id));
   }
 
-  /** A history row: its tab while it is open, else what the Run saved and its worktree. */
+  /** A history row: its tab while it is open, else a card with what the Run saved and what can be done with it. */
   openRun(e, cx) {
     if (this.tabOpen(e)) return this.goTo(e);
     this.act(cx, async () => {
       const sections = await Promise.all(OUTPUTS.map(async ([title, name]) => [title, await this.store.readRunFile(e.run, name).catch(() => null)]));
       this.output = {
-        run: e.run, name: e.name, reason: e.reason ? `${e.status}: ${e.reason}` : e.status, branch: e.branch, path: e.worktree,
+        run: e.run, name: e.name, kind: e.kind, reason: e.reason ? `${e.status}: ${e.reason}` : e.status, branch: e.branch, path: e.worktree,
+        // Runs from before the folder was kept have it only when it was a worktree.
+        folder: e.folder ?? e.worktree, session: e.session, opened: Boolean(e.tab),
         sections: sections.filter(([, text]) => text?.trim()),
         worktree: await this.engine.worktree(e.run),
       };
@@ -177,6 +179,25 @@ export default class Automation extends View {
   /** Open a tab here: a shell in the Run's worktree, in the Automations space. */
   openHere(o, cx) {
     this.act(cx, async () => this.goTo(await host.openTab({ space: this.settings.space, name: o.name, folder: o.worktree.path })));
+  }
+
+  /** Copy beside the Run's folder. */
+  copyFolder(o, cx) {
+    cx.write_to_clipboard(o.folder);
+    this.output = { ...o, copied: true };
+  }
+
+  /** Resume conversation: Claude Code on the Run's own session, in a tab in the folder it worked in. */
+  resume(o, cx) {
+    this.act(cx, async () => {
+      const argv = resumeArgv(o, await host.knownAgents());
+      // The purge removes an old clean worktree, and a resumed conversation is not a going Run.
+      await this.store.updateState((s) => (s.worktrees[o.run] ? { ...s, worktrees: { ...s.worktrees, [o.run]: { ...s.worktrees[o.run], created: Date.now() } } } : s));
+      const opened = await host.openTab({ space: this.settings.space, name: o.name, folder: o.folder, argv });
+      // Without the Run label its turns would fire agent-status Triggers, the Run's own Automation included.
+      await host.label(opened.terminal, RUN_LABEL, o.run).catch(() => {});
+      this.goTo(opened);
+    });
   }
 
   /** Remove worktree; a dirty one only after the person said yes (`confirmed`). */

@@ -39,7 +39,7 @@ Do not create Automations for the person unless they ask. They live in `~/.confi
 ## What you see
 
 - A panel with the Automations, each with its Trigger in words, its next time, its last Run, an on/off switch, **Run now** and **Go to tab**; a header with pause everything and **+**.
-- A detail view with the history and each Run's saved output; a form with every field.
+- A detail view with the history; a click on an ended Run opens its card: the folder it worked in with a Copy button, its saved output, and Resume conversation for a Claude Code Run. A form with every field.
 - Runs as tabs in the `Automations` space, opened without taking focus. Toasts by the `notifications` setting.
 
 ## How it behaves

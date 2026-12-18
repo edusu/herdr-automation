@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { observe, mainStep, timeoutMs, newRunId, startRun, finishRun, toastAction, goingRun, RUN_LABEL } from "../mods/automation/runs.js";
+import { observe, mainStep, resumeArgv, timeoutMs, newRunId, startRun, finishRun, toastAction, goingRun, RUN_LABEL } from "../mods/automation/runs.js";
 import { store } from "../mods/automation/store.js";
 import { io, tempRoot, removeRoot, fakeHost, clock, SETTINGS } from "./helpers.js";
 
@@ -54,6 +54,22 @@ test("the main step of an agent and of a script", () => {
   assert.deepEqual(s.argv.slice(-3), ["sh", "make test; exit 3", "/r/exit"]);
 });
 
+test("Claude Code starts on the Run's own session id, unless its args choose a conversation", () => {
+  const agents = [{ key: "claude", run: ["claude"], installed: true }, { key: "codex", run: ["codex"], installed: true }];
+  const a = { kind: "agent", prompt: "Hi" };
+  assert.deepEqual(mainStep(a, { agents, settings: SETTINGS, session: "u1" }), { argv: ["claude", "--session-id=u1"], task: "Hi", session: "u1" });
+  assert.deepEqual(mainStep({ ...a, agent: "codex" }, { agents, settings: SETTINGS, session: "u1" }), { argv: ["codex"], task: "Hi" });
+  assert.deepEqual(mainStep({ ...a, args: ["--resume", "x"] }, { agents, settings: SETTINGS, session: "u1" }).argv, ["claude", "--resume", "x"]);
+  assert.equal(mainStep({ ...a, args: ["-c"] }, { agents, settings: SETTINGS, session: "u1" }).session, undefined);
+});
+
+test("an ended Run resumes its own conversation, and only when it kept one", () => {
+  const agents = [{ key: "claude", run: ["my-claude", "--x"], installed: true }];
+  assert.deepEqual(resumeArgv({ session: "u1" }, agents), ["my-claude", "--x", "--resume", "u1"]);
+  assert.equal(resumeArgv({}, agents), null);
+  assert.throws(() => resumeArgv({ session: "u1" }, [{ ...agents[0], installed: false }]), /not installed/);
+});
+
 test("a script tab's command line writes the exit code to the file", async (t) => {
   const { execFileSync } = await import("node:child_process");
   const root = await tempRoot();
@@ -94,6 +110,8 @@ test("starting a Run opens a labelled tab and closes the previous Run's tab", as
   const history = await s.readHistory();
   assert.deepEqual(history.map((e) => e.status), ["running", "ok", "skipped", "running"]);
   assert.equal(history.find((e) => e.status === "skipped").reason, "overlap");
+  // The folder the Run worked in is kept for the panel; a script has no conversation.
+  assert.deepEqual([history[0].folder, history[0].session], ["/tmp", undefined]);
 });
 
 test("a Run that cannot start fails with the reason", async (t) => {

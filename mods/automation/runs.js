@@ -1,5 +1,6 @@
 // The Run state machine and the steps that start and end a Run. Effects go through `host`
 // (tabs, terminals, agents, toasts) and `store` (files), so tests drive it with fakes.
+import { randomUUID } from "crypto";
 import { durationMs, hhmm, pad } from "./cron.js";
 import { dayKey, SCRIPT_TIMEOUT_MAX } from "./store.js";
 import { scriptArgv, shellRef, runScript, addWorktree, repoRoot, head } from "./shell.js";
@@ -102,20 +103,26 @@ export const runEnv = (vars, run) => ({
   HERDR_AUTO_RUN_ID: run.id,
 });
 
+// Args that pick a conversation themselves: the Run's own session id would clash with them.
+const PICKS_CONVERSATION = /^(-c|-r|--continue|--resume|--session-id|--fork-session|--from-pr|--teleport)(=|$)/;
+
 /**
- * The main step's tab: `{argv, task}`. An agent is its knownAgents() entry's `run`, then
- * `--add-dir={run_dir}` for Claude Code, `--model` when set, then the extra args, with the
- * prompt as the tab's first message. A script gets the Run's environment.
+ * The main step's tab: `{argv, task, session}`. An agent is its knownAgents() entry's `run`,
+ * then for Claude Code `--session-id={session}` (so the Run can be resumed; `session` is
+ * returned only when used) and `--add-dir={run_dir}`, `--model` when set, then the extra args,
+ * with the prompt as the tab's first message. A script gets the Run's environment.
  */
-export function mainStep(automation, { agents, settings, exitFile, vars = {}, env }) {
+export function mainStep(automation, { agents, settings, exitFile, vars = {}, env, session }) {
   if (automation.kind === "script") return { argv: scriptArgv(expandShell(automation.command), exitFile, env) };
   const key = automation.agent || settings.agent;
   const entry = agents.find((a) => a.key === key);
   if (!entry) throw new Error(`The agent "${key}" is not one of Herdr's programs`);
   if (entry.installed === false) throw new Error(`${entry.name ?? key} is not installed`);
+  const own = key === "claude" && session && !(automation.args ?? []).some((x) => PICKS_CONVERSATION.test(x)) ? session : null;
   return {
     argv: [
       ...entry.run,
+      ...(own ? [`--session-id=${own}`] : []),
       // One word: `--add-dir <dir>` takes every argument after it, so with no flag behind it the
       // prompt Herdr appends would be read as a second directory.
       ...(key === "claude" && vars.run_dir ? [`--add-dir=${vars.run_dir}`] : []),
@@ -123,7 +130,16 @@ export function mainStep(automation, { agents, settings, exitFile, vars = {}, en
       ...(automation.args ?? []),
     ],
     task: expand(automation.prompt, (k) => String(vars[k] ?? "")),
+    ...(own ? { session: own } : {}),
   };
+}
+
+/** The argv that opens Run `run`'s Claude Code conversation again in a tab; null for a Run that kept no session. */
+export function resumeArgv(run, agents) {
+  if (!run.session) return null;
+  const entry = agents.find((a) => a.key === "claude");
+  if (!entry || entry.installed === false) throw new Error("Claude Code is not installed");
+  return [...entry.run, "--resume", run.session];
 }
 
 /**
@@ -194,8 +210,8 @@ export function observe(run, obs, now) {
 
 /** The history line of `run` at `at`. */
 export const event = (run, at) => {
-  const { id, automation, name, kind, trigger, due, started, ended, status, reason, count, space, tab, terminal, worktree, branch } = run;
-  return { at, run: id, automation, name, kind, trigger, due, started, ended, status, reason, count, space, tab, terminal, worktree, branch };
+  const { id, automation, name, kind, trigger, due, started, ended, status, reason, count, space, tab, terminal, folder, worktree, branch, session } = run;
+  return { at, run: id, automation, name, kind, trigger, due, started, ended, status, reason, count, space, tab, terminal, folder, worktree, branch, session };
 };
 
 /** A name as a lower-case word for ids, folders and branches. */
@@ -267,7 +283,7 @@ export async function startRun(ctx, automation, trigger, due = null, fired = {})
     }
     Object.assign(vars, await head(host.exec, vars.folder), fired.commit ? { commit: fired.commit } : {});
     current = { ...current, folder: vars.folder, branch: vars.branch || undefined, commit: vars.commit || undefined };
-    const step = mainStep(automation, { agents, settings, exitFile: `${runDir}/exit`, vars, env: runEnv(vars, run) });
+    const step = mainStep(automation, { agents, settings, exitFile: `${runDir}/exit`, vars, env: runEnv(vars, run), session: randomUUID() });
     if (!(await still())) return null;
     const opened = await host.openTab({ space: settings.space, name: automation.name, folder: vars.folder, ...step });
     // A missing label only weakens the agent-status loop guard; the Run itself goes on.
@@ -275,7 +291,7 @@ export async function startRun(ctx, automation, trigger, due = null, fired = {})
     // {pre} and {check} stay in their files; the post-script reads them back.
     const { pre, check, ...kept } = vars;
     // What the end of the Run decides on is kept here, never read back from a file an agent may write.
-    const going = { ...current, ...opened, vars: kept, status: "running", deadline: now() + timeoutMs(automation, settings),
+    const going = { ...current, ...opened, session: step.session, vars: kept, status: "running", deadline: now() + timeoutMs(automation, settings),
       home: automation.folder, post: automation.post, requireResult: automation.requireResult === true };
     let previous = null, there = false;
     await store.updateState((s) => {

@@ -114,14 +114,14 @@ A worktree is at `<worktrees dir>/<repo>/auto-<name>-<run id>`, where the worktr
 
 - After `worktreeRetention` a clean worktree is removed. Its branch goes with it when the branch has no commits of its own; a branch with commits stays until you merge or delete it.
 - A worktree with uncommitted changes is never removed by the mod. Its Run shows "needs review".
-- An ended Run's detail has **Open a tab here** while the worktree exists, and **Remove worktree**, which asks first when it is dirty.
+- An ended Run's card has **Open a tab here** while the worktree exists, and **Remove worktree**, which asks first when it is dirty.
 - git in a worktree runs with fsmonitor, hooks, the pager, external diff and the `ext` protocol turned off, so a config an agent left there runs nothing.
 
 ## The panel
 
 - **Header**: pause everything, and **+** for a new Automation.
 - **List**: each Automation with its Trigger in words, the next time, how the last Run went or how long the current one has been going, an on/off switch, **Run now**, and **Go to tab** while the Automation's live tab (the tab its latest Run opened) is open.
-- **Detail**: Run now, Stop, Edit, Delete (asks first), and the history. A row goes to the Run's tab while it is open; otherwise it shows the saved output (Check, pre-script, the last 200 lines of the terminal, post-script, result file), the branch and the worktree.
+- **Detail**: Run now, Stop, Edit, Delete (asks first), and the history. A row goes to the Run's tab while it is open; otherwise it opens the Run's card: at the top the worktree or folder it worked in, with **Copy** beside it, then the saved output (Check, pre-script, the last 200 lines of the terminal, post-script, result file), the branch, and its actions: **Resume conversation** for a Claude Code Run while its worktree is there (Claude Code on that Run's own session, in a new tab in that folder), **Open a tab here** and **Remove worktree**.
 - **Form**: every field above, the folder through Herdr's folder picker, schedule presets or cron with the next three times, and checks before saving.
 - **Dialog**: `mod.open:automation` (`cmd-shift-a` with the key from RECIPE.md) shows the same view in a dialog, with the panel shown or not. Esc closes it, and so does Go to tab.
 - **Toasts**: by the `notifications` setting. A click goes to the Run's terminal while its tab is open; otherwise (skipped, missed, a closed tab) it opens the dialog, unless the dialog is open already.
@@ -172,6 +172,7 @@ Commands: `mod.open:automation` opens or closes the dialog. Toasts carry `pane.f
 - Schedules use the computer's local time; there are no time zones per Automation.
 - One Trigger per Automation, and no file-change Trigger.
 - Only Claude Code is given `--add-dir` for the result file automatically.
+- Only Claude Code Runs can be resumed: each starts with a session id of its own, kept in the history, unless its `args` pick a conversation (`--continue`, `--resume`, `--session-id`, `--fork-session`). Runs from before this was kept cannot be resumed.
 - The prompt is the agent's last argument, after `args`. An option in `args` that takes several values, such as Claude Code's `--allowedTools`, must not come last, or it takes the prompt as one of them and the agent starts with none.
 - Claude Code asks whether to trust a repository it has not seen; the Run shows `blocked` until you answer in its tab, and then goes on.
 - A Run that was starting when Herdr quit is marked failed at the next start.
@@ -182,7 +183,7 @@ Commands: `mod.open:automation` opens or closes the dialog. Toasts carry `pane.f
 Every command line is in [shell.js](mods/automation/shell.js). User values go in as arguments or environment variables, never pasted into shell text.
 
 - `sh`, through `env`: the Check, pre- and post-script (`sh -c <inline>`, or the file as a program), and a script Run's command in its tab (`env HERDR_AUTO_…=… sh -c 'sh -c "$1"; printf "%s" "$?" > "$2"'`), which writes the exit code to the Run's folder.
-- The agent: the `run` command of its entry in Herdr's known agents, then `--add-dir` for Claude Code, `--model` and your `args`, in the Run's tab.
+- The agent: the `run` command of its entry in Herdr's known agents, then `--session-id` and `--add-dir` for Claude Code, `--model` and your `args`, in the Run's tab. Resume conversation runs Claude Code's `run` command with `--resume <session id>` in a new tab.
 - `git`, in your repositories and with your own git configuration, as your own git commands run, every call with `-c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat -c protocol.ext.allow=never -c diff.external=` (fsmonitor, hooks, pager, external diff and the `ext` protocol off; credential helpers and ssh stay yours, so fetch works with your remotes): `rev-parse` to find the repository, its commit and branch (the form, each Run, local git Triggers every 30 seconds); `remote`, `fetch` (of the remote a remote git Trigger names, else `origin`), `ls-remote --symref` and `worktree add` when a worktree Run starts; `ls-remote` for remote git Triggers every `gitPollInterval`; `status --porcelain` and `rev-list --count` to look at a worktree; `worktree remove`, `worktree prune` and `branch -D` in the purge and Remove worktree.
 - `hc label <terminal> herdr.automation.run=<run id>` when a Run's tab opens, and `hc read <terminal> --lines 200` when it ends; of the screen and history it prints, the last 200 lines are kept.- `herdr-app do tab.new` or `herdr-app do space.new` to open a Run's tab without focus.
 
