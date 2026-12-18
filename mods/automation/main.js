@@ -3,14 +3,14 @@
 // every panel copy runs the engine, and only the holder of the lease fires and follows Runs.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, TextareaState } from "gpui-base";
-import { theme, appHome, checking, props } from "herdr";
+import { theme, appHome, home, checking, props } from "herdr";
 import { loadSettings } from "./settings.js";
 import { store, automationError, dayKey, EMPTY_STATE, STEP_KEYS } from "./store.js";
 import { createEngine } from "./engine.js";
 import { nextTimes, intervalDue } from "./cron.js";
 import { goingRun, ms, slug, resumeArgv, RUN_LABEL, DEFAULT_SETTINGS } from "./runs.js";
 import { host, io, lease } from "./host.js";
-import { repoRoot } from "./shell.js";
+import { repoRoot, findSession } from "./shell.js";
 import { TEXT, span } from "./views/ui.js";
 import { header, list } from "./views/list.js";
 import { detail } from "./views/detail.js";
@@ -166,10 +166,14 @@ export default class Automation extends View {
     if (this.tabOpen(e)) return this.goTo(e);
     this.act(cx, async () => {
       const sections = await Promise.all(OUTPUTS.map(async ([title, name]) => [title, await this.store.readRunFile(e.run, name).catch(() => null)]));
+      // A Run from before the folder and the session were kept: its worktree or its Automation's
+      // folder (an agent-status firing worked elsewhere), and the conversation that names the Run.
+      const a = this.doc.automations.find((x) => x.id === e.automation);
+      const folder = e.folder ?? e.worktree ?? (a?.trigger.type === "agent" ? undefined : a?.folder);
+      const session = e.session ?? (e.kind === "agent" && e.tab && folder ? await findSession(host.exec, home(), folder, e.run) : null);
       this.output = {
         run: e.run, name: e.name, kind: e.kind, reason: e.reason ? `${e.status}: ${e.reason}` : e.status, branch: e.branch, path: e.worktree,
-        // Runs from before the folder was kept have it only when it was a worktree.
-        folder: e.folder ?? e.worktree, session: e.session, opened: Boolean(e.tab),
+        folder, session, opened: Boolean(e.tab),
         sections: sections.filter(([, text]) => text?.trim()),
         worktree: await this.engine.worktree(e.run),
       };

@@ -172,7 +172,7 @@ Commands: `mod.open:automation` opens or closes the dialog. Toasts carry `pane.f
 - Schedules use the computer's local time; there are no time zones per Automation.
 - One Trigger per Automation, and no file-change Trigger.
 - Only Claude Code is given `--add-dir` for the result file automatically.
-- Only Claude Code Runs can be resumed: each starts with a session id of its own, kept in the history, unless its `args` pick a conversation (`--continue`, `--resume`, `--session-id`, `--fork-session`). Runs from before this was kept cannot be resumed.
+- Only Claude Code Runs can be resumed: each starts with a session id of its own, kept in the history, unless its `args` pick a conversation (`--continue`, `--resume`, `--session-id`, `--fork-session`). A Run from before this was kept is resumed when exactly one conversation Claude Code saved for its folder names the Run's id.
 - The prompt is the agent's last argument, after `args`. An option in `args` that takes several values, such as Claude Code's `--allowedTools`, must not come last, or it takes the prompt as one of them and the agent starts with none.
 - Claude Code asks whether to trust a repository it has not seen; the Run shows `blocked` until you answer in its tab, and then goes on.
 - A Run that was starting when Herdr quit is marked failed at the next start.

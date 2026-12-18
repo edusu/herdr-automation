@@ -58,7 +58,7 @@ function output(m, t, o) {
     .when(Boolean(o.branch), (el) => el.child(note(t, `Branch ${o.branch}`)))
     .when(o.kind === "agent" && o.opened && !resumable, (el) => el.child(note(t, o.session
       ? "Its worktree is gone, so its conversation cannot be resumed."
-      : "Its conversation cannot be resumed: only Claude Code Runs keep their session, from this version on.")))
+      : "Its conversation cannot be resumed: no Claude Code session of this Run was found.")))
     .when(resumable || Boolean(wt?.exists), (el) => el.child(h_flex().gap(6).justify_end()
       .when(resumable, (x) => x.child(button(t, "run-resume", "Resume conversation", (cx) => m.resume(o, cx), true)))
       .when(Boolean(wt?.exists), (x) => x

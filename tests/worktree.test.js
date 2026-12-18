@@ -5,8 +5,8 @@ import { execFileSync } from "node:child_process";
 import { startRun, finishRun } from "../mods/automation/runs.js";
 import { purgeWorktrees, purgeDecision } from "../mods/automation/engine.js";
 import { store } from "../mods/automation/store.js";
-import { inspectWorktree } from "../mods/automation/shell.js";
-import { io, exec, fakeHost, clock, git, commit, gitRepo, SETTINGS } from "./helpers.js";
+import { inspectWorktree, findSession } from "../mods/automation/shell.js";
+import { io, exec, fakeHost, clock, git, commit, gitRepo, tempRoot, removeRoot, SETTINGS } from "./helpers.js";
 
 const DAY = 24 * 60 * 60000;
 const agent = (folder, more) => ({ id: "w", name: "Nightly Review", kind: "agent", folder, prompt: "Review {branch} at {commit}", trigger: { type: "manual" }, ...more });
@@ -108,4 +108,18 @@ test("the purge decision", () => {
   assert.equal(purgeDecision(wt, { exists: true, dirty: false }, 8 * DAY, 7 * DAY), "remove");
   assert.equal(purgeDecision(wt, { exists: true, dirty: true }, 8 * DAY, 7 * DAY), "review");
   assert.equal(purgeDecision(wt, { exists: false, dirty: false }, 8 * DAY, 7 * DAY), "remove");
+});
+
+test("a Run without a session finds the one conversation of its folder that names it", async (t) => {
+  const home = await tempRoot();
+  t.after(() => removeRoot(home));
+  const dir = `${home}/.claude/projects/-work-my-repo`, id = (n) => `${n}0000000-0000-4000-8000-000000000000`;
+  await fs.mkdir(`${dir}/${id(1)}/subagents`, { recursive: true });
+  await fs.writeFile(`${dir}/${id(1)}.jsonl`, "run r1 and run r3");
+  await fs.writeFile(`${dir}/${id(1)}/subagents/agent-a.jsonl`, "run r1");
+  await fs.writeFile(`${dir}/${id(2)}.jsonl`, "run r3");
+  assert.equal(await findSession(exec, home, "/work/my.repo", "r1"), id(1));
+  assert.equal(await findSession(exec, home, "/work/my.repo", "r2"), null);
+  assert.equal(await findSession(exec, home, "/work/my.repo", "r3"), null);
+  assert.equal(await findSession(exec, home, "/work/other", "r1"), null);
 });

@@ -35,6 +35,18 @@ const SAFE = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-
 const git = (exec, cwd, args, timeout = 60000) => exec("git", [...SAFE, ...args], { cwd, timeout }).catch(failed);
 const output = (r) => (r.stderr || r.stdout).trim();
 
+/**
+ * The Claude Code session of a Run that kept none: the one conversation Claude Code saved for
+ * `folder` (under `home`) whose text names `runId`, or null when none or several do.
+ */
+export async function findSession(exec, home, folder, runId) {
+  const dir = `${home}/.claude/projects/${folder.replace(/[^a-zA-Z0-9]/g, "-")}`;
+  const r = await exec("grep", ["-rlF", "--include=*.jsonl", "-e", runId, dir], { timeout: 30000 }).catch(failed);
+  // Subagents' files are in folders below; only the files of `dir` itself are conversations.
+  const ids = r.stdout.split("\n").map((p) => /^([0-9a-f-]{36})\.jsonl$/.exec(p.slice(dir.length + 1))?.[1]).filter(Boolean);
+  return ids.length === 1 ? ids[0] : null;
+}
+
 /** The top folder of the repository `folder` is in, or null when it is not in one. */
 export async function repoRoot(exec, folder) {
   const r = await git(exec, folder, ["rev-parse", "--show-toplevel"]);
