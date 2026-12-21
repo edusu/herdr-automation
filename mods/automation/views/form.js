@@ -5,7 +5,7 @@ import { nextTimes, compile, when, DAY_NAMES } from "../cron.js";
 import { VARIABLES, defaultWorkspace } from "../runs.js";
 import { TEXT, button, chip, toggle, label, note } from "./ui.js";
 import { WEEK, formTrigger } from "./form-model.js";
-import { treeRows } from "./tree.js";
+import { groupsOf } from "./tree.js";
 import { groupPath } from "../store.js";
 
 const PRESETS = [["manual", "Manual"], ["every", "Every N min"], ["interval", "Since last Run"], ["daily", "Daily"], ["weekdays", "Weekdays"], ["cron", "Cron"], ["agent", "Agent status"], ["git", "Git"]];
@@ -32,7 +32,7 @@ export function form(m, t) {
       preview = note(t, e.message, t.blocked);
     }
   }
-  const groups = treeRows(m.doc.automations).filter((r) => r.group).map((r) => r.group);
+  const groups = groupsOf(m.doc);
   const group = groupPath(f.group.value()).join("/");
   const daily = f.preset === "daily" || f.preset === "weekdays";
   const workspace = f.workspace ?? defaultWorkspace(f.kind, trigger.type, f.isRepo);

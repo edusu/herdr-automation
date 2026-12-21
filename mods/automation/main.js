@@ -16,10 +16,13 @@ import { header, list } from "./views/list.js";
 import { detail } from "./views/detail.js";
 import { form } from "./views/form.js";
 import { formTrigger, catchUpText, catchUpValue } from "./views/form-model.js";
-import { treeRows } from "./views/tree.js";
+import { groupsOf, canMove, moveAutomation, moveGroup, addGroup, removeGroup } from "./views/tree.js";
 
 const TICK_MS = 5000;
 const DAY = 24 * 60 * 60000;
+// A click that slips this far, in px, is still a click.
+const DRAG_DISTANCE = 6;
+const contains = (b, p) => Boolean(b) && p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height;
 // The run files the panel shows for an ended Run, in pipeline order.
 const OUTPUTS = [["Check", "check.txt"], ["Check (stderr)", "check.err.txt"], ["Pre-script", "pre.txt"], ["Pre-script (stderr)", "pre.err.txt"],
   ["Terminal (last 200 lines)", "tail.txt"], ["Post-script", "post.txt"], ["Post-script (stderr)", "post.err.txt"], ["Result file", "out/result.md"]];
@@ -35,7 +38,7 @@ export default class Automation extends View {
     this.settings = DEFAULT_SETTINGS;
     this.problems = [];
     this.store = store(`${appHome()}/data/automation`, io);
-    this.doc = { paused: false, automations: [], problems: [] };
+    this.doc = { paused: false, groups: [], automations: [], problems: [] };
     this.state = EMPTY_STATE;
     this.history = [];
     // The raw text last read of automations.json, state.json and the history, to tell a change.
@@ -47,6 +50,10 @@ export default class Automation extends View {
     this.shownElapsed = "";
     this.screen = { name: "list" };
     this.form = null;
+    this.newGroup = null;
+    // The row being dragged: {id, from} or {group}, with label, start, active and target.
+    this.drag = null;
+    this.draggedAt = 0;
     this.ask = null;
     this.output = null;
     this.error = null;
@@ -133,6 +140,8 @@ export default class Automation extends View {
     this.screen = screen;
     this.output = null;
     this.ask = null;
+    this.drag = null;
+    if (cx) this.closeNewGroup(cx);
     this.history = [];
     this.raw.history = null;
     if (cx) this.act(cx, async () => {});
@@ -153,11 +162,65 @@ export default class Automation extends View {
   /** Folds or unfolds group `path` in the list, for every copy of the mod. */
   toggleGroup(path, cx) {
     // Only groups that still exist are kept, so renamed ones do not pile up in state.json.
-    const groups = treeRows(this.doc.automations).filter((r) => r.group).map((r) => r.group);
+    const groups = groupsOf(this.doc);
     this.act(cx, () => this.store.updateState((s) => ({
       ...s, collapsed: Object.fromEntries(groups.filter((g) => (g === path ? !s.collapsed[g] : s.collapsed[g])).map((g) => [g, true])),
     })));
   }
+
+  // GPUI gives pointer events, not a drag payload: a press on a row starts a drag once the
+  // pointer has moved, the row under it names the group it would land in, and the release moves it.
+  beginDrag(item, event) { this.drag = { ...item, start: event.position, active: false, target: null }; }
+  /** The pointer is over a row of group `into` ("" is the top level). */
+  dragOver(into, event, cx) {
+    const d = this.drag;
+    if (!d || (!d.active && Math.hypot(event.position.x - d.start.x, event.position.y - d.start.y) < DRAG_DISTANCE)) return;
+    const changed = !d.active || d.target?.group !== into;
+    d.active = true;
+    d.target = { group: into, bounds: event.bounds };
+    if (changed) cx.notify();
+  }
+  dragMove(event, cx) {
+    const d = this.drag;
+    if (!d) return;
+    // A release outside the window sends no mouse up.
+    if (event.pressed_button !== "left") { this.drag = null; return cx.notify(); }
+    if (d.target && !contains(d.target.bounds, event.position)) { d.target = null; cx.notify(); }
+  }
+  drop(cx) {
+    const d = this.drag;
+    this.drag = null;
+    if (!d?.active) return;
+    this.draggedAt = Date.now();
+    const into = d.target?.group;
+    if (into === undefined || !canMove(d, into)) return cx.notify();
+    this.act(cx, () => this.store.updateAutomations((doc) => (d.group ? moveGroup(doc, d.group, into) : moveAutomation(doc, d.id, into))));
+  }
+  /** Whether a click is the release of a drag, which must not also open or fold its row. */
+  afterDrag() { return Boolean(this.drag?.active) || Date.now() - this.draggedAt < 300; }
+
+  openNewGroup(cx) {
+    if (this.newGroup) return this.newGroup.focus();
+    const input = this.newGroup = InputState.new({ value: "", placeholder: "Group name; nest with /, such as Work/Reviews" });
+    input.on("submit", (_e, cx) => this.addGroup(cx));
+    input.focus();
+    cx.notify();
+  }
+  closeNewGroup(cx) {
+    const input = this.newGroup;
+    if (!input) return;
+    this.newGroup = null;
+    // Released late because closing can run inside the field's own event.
+    cx.timer.after(300, () => input.release?.());
+  }
+  addGroup(cx) {
+    const path = groupPath(this.newGroup?.value()).join("/");
+    this.closeNewGroup(cx);
+    if (path) this.act(cx, () => this.store.updateAutomations((doc) => addGroup(doc, path)));
+    else cx.notify();
+  }
+  removeGroup(path, cx) { this.act(cx, () => this.store.updateAutomations((doc) => removeGroup(doc, path))); }
+
   // The leader starts and stops Runs: the dialog's copy is cancelled soon after it closes.
   runNow(a, cx) {
     if (this.going(a.id)) this.error = `${a.name} is still going: this Run will be skipped.`;
@@ -225,6 +288,7 @@ export default class Automation extends View {
 
   openForm(a, cx) {
     this.closeForm(cx);
+    this.closeNewGroup(cx);
     const tr = a?.trigger ?? { type: "schedule", preset: "daily", at: "09:00" };
     const text = (value, placeholder) => InputState.new({ value: value ?? "", placeholder });
     this.form = {

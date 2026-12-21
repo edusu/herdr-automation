@@ -9,7 +9,7 @@ const schema = JSON.parse(fs.readFileSync(root + "mods/automation/automations.sc
 const keys = (node) => Object.keys(node.properties).sort();
 
 test("the schema and the validator know the same fields", () => {
-  assert.deepEqual(keys(schema), ["$schema", "automations", "paused"]);
+  assert.deepEqual(keys(schema), ["$schema", "automations", "groups", "paused"]);
   const entry = schema.$defs.automation;
   assert.equal(entry.additionalProperties, false);
   assert.deepEqual(keys(entry), [...AUTOMATION_FIELDS].sort());

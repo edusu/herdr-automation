@@ -15,7 +15,7 @@ The panel's form writes these fields to `automations.json`. You can also edit th
 | Field | What it is |
 | --- | --- |
 | `id`, `name` | A stable id (letters, digits, `-`, `_`) and the name shown in the panel, the tab and toasts. |
-| `group` | Optional. The group the list shows it under; `/` nests groups, such as `"Work/Reviews"`. A group exists while an Automation names it. |
+| `group` | Optional. The group the list shows it under; `/` nests groups, such as `"Work/Reviews"`. The panel sets it when you drag the Automation. |
 | `enabled` | `false` pauses this Automation. |
 | `kind` | `agent` (a prompt for a coding agent) or `script` (a shell command). |
 | `folder` | An absolute path. Where it works; for a worktree Run, the repository. |
@@ -121,7 +121,7 @@ A worktree is at `<worktrees dir>/<repo>/auto-<name>-<run id>`, where the worktr
 ## The panel
 
 - **Header**: pause everything, and **+** for a new Automation.
-- **List**: a tree of groups, each folding and unfolding with a click and showing how many Automations it holds, and a dot while a Run goes on inside a folded one; then each Automation with its Trigger in words, the next time, how the last Run went or how long the current one has been going, an on/off switch, **Run now**, and **Go to tab** while the Automation's live tab (the tab its latest Run opened) is open.
+- **List**: a tree of groups, each folding and unfolding with a click and showing how many Automations it holds, and a dot while a Run goes on inside a folded one. **+ Group** in the header makes an empty group; dragging an Automation or a group onto a group, or onto a row inside one, moves it there, and onto the box below the list or a top-level Automation, out to the top level. An empty group has a **✕** that removes it. Then each Automation with its Trigger in words, the next time, how the last Run went or how long the current one has been going, an on/off switch, **Run now**, and **Go to tab** while the Automation's live tab (the tab its latest Run opened) is open.
 - **Detail**: Run now, Stop, Edit, Delete (asks first), and the history. A row goes to the Run's tab while it is open; otherwise it opens the Run's card: at the top the worktree or folder it worked in, with **Copy** beside it, then the saved output (Check, pre-script, the last 200 lines of the terminal, post-script, result file), the branch, and its actions: **Resume conversation** for a Claude Code Run while its worktree is there (Claude Code on that Run's own session, in a new tab in that folder), **Open a tab here** and **Remove worktree**.
 - **Form**: every field above, the group typed or picked from the ones in use, the folder through Herdr's folder picker, schedule presets or cron with the next three times, and checks before saving.
 - **Dialog**: `mod.open:automation` (`cmd-shift-a` with the key from RECIPE.md) shows the same view in a dialog, with the panel shown or not. Esc closes it, and so does Go to tab.
@@ -158,7 +158,7 @@ The mod has `"place": "none"`, so copying it does not put it anywhere. Updating 
 
 Everything the mod writes is in `~/.config/herdr-app/data/automation/`, never in the mod's folder, so an edit does not reload the mod:
 
-- `automations.json`: `{ "paused": false, "automations": [...] }`. Read again every 5 seconds.
+- `automations.json`: `{ "paused": false, "groups": [...], "automations": [...] }`, where `groups` lists the group paths, so an empty one stays. Read again every 5 seconds.
 - `history/<YYYY-MM-DD>.jsonl`: one line per Run event, kept for `historyRetention`.
 - `runs/<run id>/`: `automation.json` (the definition when the Run started, for the record), `check.txt`, `pre.txt`, `post.txt` and their `.err.txt`, `tail.txt` (the terminal's last 200 lines), `exit` (a script's exit code) and `out/result.md`. Removed with its history.
 - `state.json`: what the engine remembers between starts: Runs going, the last Run of each Automation, each Automation's live tab, the last time checked, the last commit seen, worktrees to purge, the groups folded in the list, and Run now and Stop waiting for the leader.

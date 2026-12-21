@@ -13,6 +13,13 @@
       "default": false,
       "description": "Pauses every Automation. What comes due while paused is recorded as skipped."
     },
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Groups listed on their own, as paths such as \"Work/Reviews\", so that an empty one stays in the list. The panel writes it; a group an Automation names needs no entry."
+    },
     "automations": {
       "type": "array",
       "items": {

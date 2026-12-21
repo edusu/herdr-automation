@@ -31,7 +31,7 @@ const DAY_FILE = /^\d{4}-\d{2}-\d{2}\.jsonl$/;
 export const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 
 /** The names of group path `group`, outermost first: "Work / Reviews" is ["Work", "Reviews"]. */
-export const groupPath = (group) => (group ?? "").split("/").map((s) => s.trim()).filter(Boolean);
+export const groupPath = (group) => (typeof group === "string" ? group : "").split("/").map((s) => s.trim()).filter(Boolean);
 
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const text = (v) => typeof v === "string" && v.trim() !== "";
@@ -144,11 +144,11 @@ export function store(root, io) {
     await io.rmdir(path);
   };
   const list = (dir) => io.readdir(dir).catch(() => []);
-  const doc = (v) => ({ ...(isObject(v) ? v : {}), paused: v?.paused === true, automations: Array.isArray(v?.automations) ? v.automations : [] });
+  const doc = (v) => ({ ...(isObject(v) ? v : {}), paused: v?.paused === true, groups: Array.isArray(v?.groups) ? v.groups : [], automations: Array.isArray(v?.automations) ? v.automations : [] });
   const state = (v) => (isObject(v) ? { ...EMPTY_STATE, ...v } : EMPTY_STATE);
   const automationsOf = (raw) => {
     const r = json(raw);
-    if (r.raw !== null && r.value === null) return { paused: false, automations: [], problems: [`automations.json is not valid JSON: ${r.error}`] };
+    if (r.raw !== null && r.value === null) return { paused: false, groups: [], automations: [], problems: [`automations.json is not valid JSON: ${r.error}`] };
     const d = doc(r.value), problems = [], seen = new Set(), automations = [];
     d.automations.forEach((a, i) => {
       const error = automationError(a) ?? (seen.has(a.id) ? "has the same id as an earlier one" : null);
@@ -156,20 +156,22 @@ export function store(root, io) {
       seen.add(a.id);
       automations.push(a);
     });
-    return { paused: d.paused, automations, problems };
+    const groups = d.groups.filter((g) => groupPath(g).length);
+    if (groups.length < d.groups.length || (r.value?.groups !== undefined && !Array.isArray(r.value.groups))) problems.push('groups must be a list of names such as "Work/Reviews"');
+    return { paused: d.paused, groups, automations, problems };
   };
 
   return {
     root,
     files,
     /**
-     * automations.json: `{paused, automations, problems}`. A bad entry or a duplicate id is
+     * automations.json: `{paused, groups, automations, problems}`, where `groups` are the group paths listed on their own, such as an empty one. A bad entry or a duplicate id is
      * named in `problems` and left out; the valid ones still load.
      */
     readAutomations: async () => automationsOf(await io.readTextFile(files.automations)),
     /** readAutomations of the raw text `raw` of automations.json. */
     automationsOf,
-    /** Rewrites automations.json as `fn({paused, automations})`, where automations are the raw entries, bad ones too. */
+    /** Rewrites automations.json as `fn({paused, groups, automations})`, where automations are the raw entries, bad ones too. */
     updateAutomations: (fn) => update(files.automations, doc, fn),
     /**
      * state.json: `{checked: {id: ms}, runs: {runId: run}, last: {id: run}, ran: {id: ms}, tabs: {id: {space, tab, terminal, run}},

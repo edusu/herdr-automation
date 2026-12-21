@@ -10,9 +10,9 @@ test("automations round trip through automations.json", async (t) => {
   const root = await tempRoot();
   t.after(() => removeRoot(root));
   const s = store(root, io);
-  assert.deepEqual(await s.readAutomations(), { paused: false, automations: [], problems: [] });
+  assert.deepEqual(await s.readAutomations(), { paused: false, groups: [], automations: [], problems: [] });
   await s.updateAutomations((d) => ({ ...d, paused: true, automations: [good] }));
-  assert.deepEqual(await s.readAutomations(), { paused: true, automations: [good], problems: [] });
+  assert.deepEqual(await s.readAutomations(), { paused: true, groups: [], automations: [good], problems: [] });
 });
 
 test("a bad entry is reported and the valid ones still load", async (t) => {
