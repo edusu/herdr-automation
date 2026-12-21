@@ -5,7 +5,7 @@ import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, TextareaState } from "gpui-base";
 import { theme, appHome, home, checking, props } from "herdr";
 import { loadSettings } from "./settings.js";
-import { store, automationError, dayKey, EMPTY_STATE, STEP_KEYS } from "./store.js";
+import { store, automationError, groupPath, dayKey, EMPTY_STATE, STEP_KEYS } from "./store.js";
 import { createEngine } from "./engine.js";
 import { nextTimes, intervalDue } from "./cron.js";
 import { goingRun, ms, slug, resumeArgv, RUN_LABEL, DEFAULT_SETTINGS } from "./runs.js";
@@ -16,6 +16,7 @@ import { header, list } from "./views/list.js";
 import { detail } from "./views/detail.js";
 import { form } from "./views/form.js";
 import { formTrigger, catchUpText, catchUpValue } from "./views/form-model.js";
+import { treeRows } from "./views/tree.js";
 
 const TICK_MS = 5000;
 const DAY = 24 * 60 * 60000;
@@ -149,6 +150,14 @@ export default class Automation extends View {
   toggleEnabled(a, cx) {
     this.act(cx, () => this.store.updateAutomations((d) => ({ ...d, automations: d.automations.map((x) => (x?.id === a.id ? { ...x, enabled: x.enabled === false } : x)) })));
   }
+  /** Folds or unfolds group `path` in the list, for every copy of the mod. */
+  toggleGroup(path, cx) {
+    // Only groups that still exist are kept, so renamed ones do not pile up in state.json.
+    const groups = treeRows(this.doc.automations).filter((r) => r.group).map((r) => r.group);
+    this.act(cx, () => this.store.updateState((s) => ({
+      ...s, collapsed: Object.fromEntries(groups.filter((g) => (g === path ? !s.collapsed[g] : s.collapsed[g])).map((g) => [g, true])),
+    })));
+  }
   // The leader starts and stops Runs: the dialog's copy is cancelled soon after it closes.
   runNow(a, cx) {
     if (this.going(a.id)) this.error = `${a.name} is still going: this Run will be skipped.`;
@@ -223,6 +232,7 @@ export default class Automation extends View {
       kind: a?.kind ?? "agent", agent: a?.agent ?? this.settings.agent, agents: [], agentsError: null,
       preset: tr.type === "schedule" ? tr.preset : tr.type, days: tr.days ?? [1, 2, 3, 4, 5], enabled: a?.enabled !== false, error: "",
       name: text(a?.name, "What it does"),
+      group: text(a?.group, "None"),
       folder: text(a?.folder, "/path/to/folder"),
       model: text(a?.model, "The agent's default"),
       args: text(a?.args?.join(" "), "--flag value"),
@@ -301,7 +311,7 @@ export default class Automation extends View {
     const a = cleaned({
       ...f.original,
       id: f.id ?? `${slug(v("name"))}-${Date.now().toString(36)}`,
-      name: v("name"), kind: f.kind, folder: v("folder"), trigger: formTrigger(f), enabled: f.enabled,
+      name: v("name"), group: groupPath(v("group")).join("/") || undefined, kind: f.kind, folder: v("folder"), trigger: formTrigger(f), enabled: f.enabled,
       agent: agent ? f.agent : undefined,
       model: agent && v("model") ? v("model") : undefined,
       args: agent && v("args") ? v("args").split(/\s+/) : undefined,

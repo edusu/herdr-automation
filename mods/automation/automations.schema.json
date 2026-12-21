@@ -42,6 +42,11 @@
           "minLength": 1,
           "description": "Shown in the panel, the tab and toasts."
         },
+        "group": {
+          "type": "string",
+          "pattern": "^\\s*[^/\\s][^/]*(/\\s*[^/\\s][^/]*)*$",
+          "description": "Where the list shows it: a group's name, or a path of nested groups such as \"Work/Reviews\". Default: the top level."
+        },
         "enabled": {
           "type": "boolean",
           "default": true,

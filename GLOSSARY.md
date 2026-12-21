@@ -8,6 +8,10 @@ A Herdr app mod that starts coding agents and scripts when something happens, an
 A saved definition of work to do: an agent prompt or a script, the folder it applies to, and what sets it off.
 _Avoid_: Schedule, job, task
 
+**Group**:
+A named place in the list that holds Automations and other Groups, and folds. It changes only where an Automation is shown.
+_Avoid_: Folder (an Automation's folder is where it works), directory, category
+
 **Trigger**:
 The condition that sets off an Automation: a time, an interval since the last Run, a manual request, an agent changing status, or a git change.
 _Avoid_: Event, hook

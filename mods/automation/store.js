@@ -13,7 +13,7 @@ const REMOTE_BRANCH = /^[A-Za-z0-9._][A-Za-z0-9._-]*\/[A-Za-z0-9._][^\s~^:?*\[\\
 const WORKSPACES = ["worktree", "folder"];
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** The fields of an entry of automations.json; automations.schema.json names the same (tests/schema.test.js). */
-export const AUTOMATION_FIELDS = ["id", "name", "enabled", "kind", "folder", "trigger", "agent", "model", "args", "prompt", "command", "workspace", "base", "check", "pre", "post", "timeout", "catchUp", "requireResult"];
+export const AUTOMATION_FIELDS = ["id", "name", "group", "enabled", "kind", "folder", "trigger", "agent", "model", "args", "prompt", "command", "workspace", "base", "check", "pre", "post", "timeout", "catchUp", "requireResult"];
 /** The fields of each Trigger type. */
 export const TRIGGER_FIELDS = { manual: ["type"], interval: ["type", "every"], schedule: ["type", "preset", "minutes", "at", "days", "cron"], agent: ["type", "status", "inFolder", "app"], git: ["type", "source", "branch"] };
 /** The fields of a Check, pre- or post-script. */
@@ -25,10 +25,13 @@ export const AGENT_STATUSES = ["done", "blocked"];
 // A misspelt optional field would otherwise be ignored without a word.
 const unknown = (o, known) => Object.keys(o).find((k) => !known.includes(k));
 /** state.json when it is missing. */
-export const EMPTY_STATE = { checked: {}, runs: {}, last: {}, ran: {}, tabs: {}, worktrees: {}, commits: {}, requests: {} };
+export const EMPTY_STATE = { checked: {}, runs: {}, last: {}, ran: {}, tabs: {}, worktrees: {}, commits: {}, requests: {}, collapsed: {} };
 const DAY_FILE = /^\d{4}-\d{2}-\d{2}\.jsonl$/;
 /** Local "YYYY-MM-DD" of instant `t`. */
 export const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+
+/** The names of group path `group`, outermost first: "Work / Reviews" is ["Work", "Reviews"]. */
+export const groupPath = (group) => (group ?? "").split("/").map((s) => s.trim()).filter(Boolean);
 
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const text = (v) => typeof v === "string" && v.trim() !== "";
@@ -73,6 +76,7 @@ export function automationError(a) {
     if (a.trigger.source === "remote" && !(typeof a.trigger.branch === "string" && REMOTE_BRANCH.test(a.trigger.branch) && !a.trigger.branch.includes("..")))
       return 'a remote git trigger needs a branch such as "origin/main"';
   }
+  if (!optional(a.group, (v) => typeof v === "string" && v.split("/").every((s) => s.trim() !== ""))) return 'group must be names separated by "/", such as "Work/Reviews"';
   if (a.kind === "agent" && !text(a.prompt)) return "an agent Automation needs a prompt";
   if (a.kind === "script" && !text(a.command)) return "a script Automation needs a command";
   if (!optional(a.agent, text)) return "agent must be a name";
@@ -169,9 +173,9 @@ export function store(root, io) {
     updateAutomations: (fn) => update(files.automations, doc, fn),
     /**
      * state.json: `{checked: {id: ms}, runs: {runId: run}, last: {id: run}, ran: {id: ms}, tabs: {id: {space, tab, terminal, run}},
-     * worktrees: {runId: worktree}, commits: {id: {commit, branch, error}}, requests: {requestId: request}}`; empty
+     * worktrees: {runId: worktree}, commits: {id: {commit, branch, error}}, requests: {requestId: request}, collapsed: {groupPath: true}}`; empty
      * when missing. `ran` is when each Automation's last Run that was not skipped ended, `tabs` is each Automation's live tab, `commits` the last commit a git Trigger saw, `requests`
-     * the Run now and Stop that copies of the mod hand to the leader.
+     * the Run now and Stop that copies of the mod hand to the leader, `collapsed` the groups folded in the list.
      */
     readState: async () => state(json(await io.readTextFile(files.state)).value),
     /** readState of the raw text `raw` of state.json. */

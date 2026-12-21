@@ -3,6 +3,9 @@ import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { describe, when } from "../cron.js";
 import { TEXT, flat, toggle, note, dot, span } from "./ui.js";
+import { treeRows } from "./tree.js";
+
+const INDENT = 14;
 
 /** The header: the title, pause everything and +. */
 export function header(m, t) {
@@ -16,17 +19,28 @@ export function header(m, t) {
     .when(Boolean(m.overlay), (el) => el.child(flat(t, "close-dialog", "✕", () => m.closeDialog())));
 }
 
-/** One row per Automation: Trigger, next time, last Run, the Run going on, switch, Run now, Go to tab. */
+/** The tree of groups, and one row per Automation: Trigger, next time, last Run, the Run going on, switch, Run now, Go to tab. */
 export function list(m, t) {
   const now = Date.now();
   if (!m.doc.automations.length)
     return v_flex().p(14).gap(6).child(note(t, "No Automations yet. Press + to make one."));
-  return v_flex().px(4).py(4).gap(1).children(m.doc.automations.map((a) => {
+  return v_flex().px(4).py(4).gap(1).children(treeRows(m.doc.automations, m.state.collapsed).map((r) => {
+    if (r.group) {
+      // A folded group still shows that a Run goes on inside it.
+      const inside = r.open ? null : r.automations.map((a) => m.going(a.id)).find(Boolean);
+      return h_flex().id(`group-${r.group}`).pl(6 + r.depth * INDENT).pr(6).py(4).gap(8).items_center().rounded(6).cursor_pointer().hover((s) => s.bg(t.hover))
+        .on_click((_e, cx) => m.toggleGroup(r.group, cx))
+        .child(div().w(8).flex_none().text_color(t.dim).child(r.open ? "▾" : "▸"))
+        .child(div().flex_1().min_w(0).truncate().font_semibold().child(r.name))
+        .when(Boolean(inside), (el) => el.child(dot(t, inside.status)))
+        .child(div().text_size(TEXT.label).text_color(t.dim).child(String(r.automations.length)));
+    }
+    const a = r.automation;
     const going = m.going(a.id), last = m.state.last[a.id], tab = m.state.tabs[a.id];
     const next = a.enabled === false || m.doc.paused ? null : m.next(a);
     const status = going?.status ?? last?.status;
     const parts = [describe(a.trigger), next ? `next ${when(next, now)}` : a.enabled === false ? "off" : null].filter(Boolean);
-    return h_flex().id(`row-${a.id}`).px(6).py(6).gap(8).items_center().rounded(6).cursor_pointer().hover((s) => s.bg(t.hover))
+    return h_flex().id(`row-${a.id}`).pl(6 + r.depth * INDENT).pr(6).py(6).gap(8).items_center().rounded(6).cursor_pointer().hover((s) => s.bg(t.hover))
       .on_click((_e, cx) => m.show({ name: "detail", id: a.id }, cx))
       .child(status ? dot(t, status) : div().size(8).flex_none())
       .child(v_flex().flex_1().min_w(0).gap(1)

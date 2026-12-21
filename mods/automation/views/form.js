@@ -5,6 +5,8 @@ import { nextTimes, compile, when, DAY_NAMES } from "../cron.js";
 import { VARIABLES, defaultWorkspace } from "../runs.js";
 import { TEXT, button, chip, toggle, label, note } from "./ui.js";
 import { WEEK, formTrigger } from "./form-model.js";
+import { treeRows } from "./tree.js";
+import { groupPath } from "../store.js";
 
 const PRESETS = [["manual", "Manual"], ["every", "Every N min"], ["interval", "Since last Run"], ["daily", "Daily"], ["weekdays", "Weekdays"], ["cron", "Cron"], ["agent", "Agent status"], ["git", "Git"]];
 const STEP_TITLES = [["check", "Check (exit 0 goes on, else the Run is skipped)"], ["pre", "Pre-script (its output is {pre})"], ["post", "Post-script (runs where the Run worked)"]];
@@ -30,11 +32,15 @@ export function form(m, t) {
       preview = note(t, e.message, t.blocked);
     }
   }
+  const groups = treeRows(m.doc.automations).filter((r) => r.group).map((r) => r.group);
+  const group = groupPath(f.group.value()).join("/");
   const daily = f.preset === "daily" || f.preset === "weekdays";
   const workspace = f.workspace ?? defaultWorkspace(f.kind, trigger.type, f.isRepo);
   return v_flex().gap(6).p(10)
     .child(div().font_semibold().child(f.id ? "Edit Automation" : "New Automation"))
     .child(label(t, "Name")).child(input(f.name))
+    .child(label(t, "Group (optional; nest with /, such as Work/Reviews)")).child(input(f.group))
+    .when(groups.length > 0, (el) => el.child(row(...groups.map((g) => chip(t, `group-${g}`, g, group === g, () => f.group.set_value(group === g ? "" : g))))))
     .child(row(chip(t, "kind-agent", "Agent", f.kind === "agent", () => { f.kind = "agent"; }), chip(t, "kind-script", "Script", f.kind === "script", () => { f.kind = "script"; })))
     .child(label(t, "Folder"))
     .child(h_flex().gap(6).items_center().child(div().flex_1().min_w(0).child(input(f.folder))).child(button(t, "pick-folder", "Choose…", (cx) => m.pickFolder(cx))))
