@@ -6,7 +6,7 @@ import {
   closeOverlay, pickFolder, settings, window,
 } from "herdr";
 import * as fs from "fs/promises";
-import { toastAction, TAIL_LINES } from "./runs.js";
+import { toastAction, tabOpener, TAIL_LINES } from "./runs.js";
 
 /** File access for store.js. */
 export const io = {
@@ -45,15 +45,7 @@ export const host = {
     return dir === "~" || dir.startsWith("~/") ? home() + dir.slice(1) : dir;
   },
   /** A tab without focus in the space named `space`; the space is made with this tab as its first one when missing. */
-  async openTab({ space, name, folder, argv, task }) {
-    const found = spaces().find((s) => s.named && s.name === space && !s.machine);
-    if (found) {
-      const r = await doCommand("tab.new", { space: found.id, name, folder, argv, task, focus: false });
-      return { space: r.space ?? found.id, tab: r.tab, terminal: r.terminal };
-    }
-    const r = await doCommand("space.new", { name: space, tab: name, folder, argv, task, machine: "", focus: false });
-    return { space: r.space, tab: r.tab, terminal: r.terminal };
-  },
+  openTab: tabOpener(spaces, doCommand),
   async label(terminal, key, value) {
     const r = await hc(["label", terminal, `${key}=${value}`]);
     if (r.code !== 0) throw new Error(r.stderr.trim() || "hc label failed");

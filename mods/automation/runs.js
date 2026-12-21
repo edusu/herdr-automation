@@ -143,6 +143,33 @@ export function resumeArgv(run, agents) {
 }
 
 /**
+ * Makes host.openTab from Herdr's `spaces` and a `doCommand(name, args)` that runs `herdr-app do`. Calls run one at a
+ * time: two Runs that start together would otherwise both find the space missing and make it twice.
+ */
+export function tabOpener(spaces, doCommand) {
+  let last = Promise.resolve();
+  // The space made last: spaces() may not list it yet when the next call looks.
+  let made = null;
+  const open = async ({ space, name, folder, argv, task }) => {
+    const listed = spaces().find((s) => s.named && s.name === space && !s.machine)?.id;
+    const id = listed ?? (made?.name === space ? made.id : null);
+    if (id) {
+      try {
+        const r = await doCommand("tab.new", { space: id, name, folder, argv, task, focus: false });
+        return { space: r.space ?? id, tab: r.tab, terminal: r.terminal };
+      } catch (e) {
+        // Only the remembered space may be gone (closed since); a listed one failing is an error.
+        if (listed) throw e;
+      }
+    }
+    const r = await doCommand("space.new", { name: space, tab: name, folder, argv, task, machine: "", focus: false });
+    made = { name: space, id: r.space };
+    return { space: r.space, tab: r.tab, terminal: r.terminal };
+  };
+  return (args) => (last = last.then(() => open(args), () => open(args)));
+}
+
+/**
  * The workspace of an Automation without one: a worktree for an agent in a git repository
  * (`isRepo`). An agent-status Trigger gets the folder, so the Run sees that agent's work.
  */

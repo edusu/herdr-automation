@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { observe, mainStep, resumeArgv, timeoutMs, newRunId, startRun, finishRun, toastAction, goingRun, RUN_LABEL } from "../mods/automation/runs.js";
+import { tabOpener, observe, mainStep, resumeArgv, timeoutMs, newRunId, startRun, finishRun, toastAction, goingRun, RUN_LABEL } from "../mods/automation/runs.js";
 import { store } from "../mods/automation/store.js";
 import { io, tempRoot, removeRoot, fakeHost, clock, SETTINGS } from "./helpers.js";
 
@@ -205,4 +205,37 @@ test("a Run asked for and not started yet shows as starting", () => {
   assert.deepEqual(goingRun(state, "a"), { id: "q1", automation: "a", status: "starting", started: 5, requested: true });
   assert.equal(goingRun(state, "b").id, "r1");
   assert.equal(goingRun(state, "c"), null);
+});
+
+test("two tabs opened together make the space once, even while Herdr does not list it yet", async () => {
+  const listed = [];
+  const calls = [];
+  const doCommand = async (name, args) => {
+    calls.push(name);
+    await new Promise((r) => setTimeout(r, 5));
+    if (name === "tab.new" && args.space !== "sp1") throw new Error("no such space");
+    return { space: "sp1", tab: `tab${calls.length}`, terminal: `t${calls.length}` };
+  };
+  const openTab = tabOpener(() => listed, doCommand);
+  const [a, b] = await Promise.all([openTab({ space: "Automations", name: "a" }), openTab({ space: "Automations", name: "b" })]);
+  assert.deepEqual(calls, ["space.new", "tab.new"]);
+  assert.equal(a.space, "sp1");
+  assert.equal(b.space, "sp1");
+  listed.push({ id: "sp1", name: "Automations", named: true });
+  await openTab({ space: "Automations", name: "c" });
+  assert.deepEqual(calls, ["space.new", "tab.new", "tab.new"]);
+});
+
+test("a space that was made and then closed is made again", async () => {
+  const calls = [];
+  let n = 0;
+  const doCommand = async (name) => {
+    calls.push(name);
+    if (name === "tab.new") throw new Error("no such space");
+    return { space: `sp${++n}`, tab: "tab", terminal: "t" };
+  };
+  const openTab = tabOpener(() => [], doCommand);
+  await openTab({ space: "Automations", name: "a" });
+  assert.equal((await openTab({ space: "Automations", name: "b" })).space, "sp2");
+  assert.deepEqual(calls, ["space.new", "tab.new", "space.new"]);
 });
