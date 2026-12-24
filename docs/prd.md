@@ -69,7 +69,7 @@ The prompt, the command and inline scripts can use `{pre}`, `{check}`, `{folder}
 
 Scripts get the same values as environment variables: `HERDR_AUTO_FOLDER`, `HERDR_AUTO_TRIGGER`, `HERDR_AUTO_COMMIT`, `HERDR_AUTO_BRANCH`, `HERDR_AUTO_DATE`, `HERDR_AUTO_PRE`, `HERDR_AUTO_CHECK`, `HERDR_AUTO_RESULT_FILE`, `HERDR_AUTO_RUN_DIR`, plus `HERDR_AUTO_NAME` and `HERDR_AUTO_RUN_ID`. The post-script also gets `HERDR_AUTO_STATUS`, `HERDR_AUTO_REASON`, `HERDR_AUTO_RESULT` (the first 8 KB of the result file), `HERDR_AUTO_TAIL_FILE` and `HERDR_AUTO_TERMINAL`.
 
-Each Run has its own folder. `{run_dir}` is its `out/` subfolder, the only one the agent may write, and `{result_file}` is `out/result.md` inside it; the engine's own records (script outputs, the exit code, the terminal's tail, the definition) sit beside `out/`, where the agent cannot write. The built-in Claude Code command adds `--add-dir {run_dir}` so the agent may write there.
+Each Run has its own folder. `{run_dir}` is its `out/` subfolder, the only one the agent may write, and `{result_file}` is `out/result.md` inside it; the engine's own records (script outputs, the exit code, the terminal's tail, the definition) sit beside `out/`, where the agent cannot write. The built-in Claude Code command adds `--add-dir {run_dir}` so the agent may write there, and `--no-chrome` unless `args` has `--chrome`.
 
 ## Worktrees and branches after a Run
 

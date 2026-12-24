@@ -106,10 +106,13 @@ export const runEnv = (vars, run) => ({
 // Args that pick a conversation themselves: the Run's own session id would clash with them.
 const PICKS_CONVERSATION = /^(-c|-r|--continue|--resume|--session-id|--fork-session|--from-pr|--teleport)(=|$)/;
 
+// Args that decide about Claude in Chrome themselves.
+const PICKS_CHROME = /^--(no-)?chrome$/;
+
 /**
  * The main step's tab: `{argv, task, session}`. An agent is its knownAgents() entry's `run`,
  * then for Claude Code `--session-id={session}` (so the Run can be resumed; `session` is
- * returned only when used) and `--add-dir={run_dir}`, `--model` when set, then the extra args,
+ * returned only when used), `--no-chrome` unless the args choose, and `--add-dir={run_dir}`, `--model` when set, then the extra args,
  * with the prompt as the tab's first message. A script gets the Run's environment.
  */
 export function mainStep(automation, { agents, settings, exitFile, vars = {}, env, session }) {
@@ -123,6 +126,8 @@ export function mainStep(automation, { agents, settings, exitFile, vars = {}, en
     argv: [
       ...entry.run,
       ...(own ? [`--session-id=${own}`] : []),
+      // Nobody watches a Run, so it gets the person's own browser only when its args ask for it.
+      ...(key === "claude" && !(automation.args ?? []).some((x) => PICKS_CHROME.test(x)) ? ["--no-chrome"] : []),
       // One word: `--add-dir <dir>` takes every argument after it, so with no flag behind it the
       // prompt Herdr appends would be read as a second directory.
       ...(key === "claude" && vars.run_dir ? [`--add-dir=${vars.run_dir}`] : []),

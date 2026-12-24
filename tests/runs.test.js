@@ -47,19 +47,27 @@ test("timed out, closed", () => {
 test("the main step of an agent and of a script", () => {
   const agents = [{ key: "claude", run: ["claude"], installed: true }, { key: "codex", name: "Codex", run: ["codex"], installed: false }];
   const a = { kind: "agent", prompt: "Review it", model: "opus", args: ["--verbose"] };
-  assert.deepEqual(mainStep(a, { agents, settings: SETTINGS }), { argv: ["claude", "--model", "opus", "--verbose"], task: "Review it" });
+  assert.deepEqual(mainStep(a, { agents, settings: SETTINGS }), { argv: ["claude", "--no-chrome", "--model", "opus", "--verbose"], task: "Review it" });
   assert.throws(() => mainStep({ ...a, agent: "codex" }, { agents, settings: SETTINGS }), /not installed/);
   assert.throws(() => mainStep({ ...a, agent: "nope" }, { agents, settings: SETTINGS }), /not one of/);
   const s = mainStep({ kind: "script", command: "make test; exit 3" }, { agents, settings: SETTINGS, exitFile: "/r/exit" });
   assert.deepEqual(s.argv.slice(-3), ["sh", "make test; exit 3", "/r/exit"]);
 });
 
+test("Claude Code starts without the person's Chrome, unless its args choose", () => {
+  const agents = [{ key: "claude", run: ["claude"], installed: true }];
+  const chrome = (args) => mainStep({ kind: "agent", prompt: "Hi", args }, { agents, settings: SETTINGS }).argv.slice(1);
+  assert.deepEqual(chrome(undefined), ["--no-chrome"]);
+  assert.deepEqual(chrome(["--chrome"]), ["--chrome"]);
+  assert.deepEqual(chrome(["--no-chrome"]), ["--no-chrome"]);
+});
+
 test("Claude Code starts on the Run's own session id, unless its args choose a conversation", () => {
   const agents = [{ key: "claude", run: ["claude"], installed: true }, { key: "codex", run: ["codex"], installed: true }];
   const a = { kind: "agent", prompt: "Hi" };
-  assert.deepEqual(mainStep(a, { agents, settings: SETTINGS, session: "u1" }), { argv: ["claude", "--session-id=u1"], task: "Hi", session: "u1" });
+  assert.deepEqual(mainStep(a, { agents, settings: SETTINGS, session: "u1" }), { argv: ["claude", "--session-id=u1", "--no-chrome"], task: "Hi", session: "u1" });
   assert.deepEqual(mainStep({ ...a, agent: "codex" }, { agents, settings: SETTINGS, session: "u1" }), { argv: ["codex"], task: "Hi" });
-  assert.deepEqual(mainStep({ ...a, args: ["--resume", "x"] }, { agents, settings: SETTINGS, session: "u1" }).argv, ["claude", "--resume", "x"]);
+  assert.deepEqual(mainStep({ ...a, args: ["--resume", "x"] }, { agents, settings: SETTINGS, session: "u1" }).argv, ["claude", "--no-chrome", "--resume", "x"]);
   assert.equal(mainStep({ ...a, args: ["-c"] }, { agents, settings: SETTINGS, session: "u1" }).session, undefined);
 });
 

@@ -20,7 +20,7 @@ The panel's form writes these fields to `automations.json`. You can also edit th
 | `kind` | `agent` (a prompt for a coding agent) or `script` (a shell command). |
 | `folder` | An absolute path. Where it works; for a worktree Run, the repository. |
 | `trigger` | What sets it off; see Triggers. |
-| `agent`, `model`, `args` | Agent kind: a key of Herdr's known agents (default: the `agent` setting), a model passed as `--model`, and extra arguments as a list. |
+| `agent`, `model`, `args` | Agent kind: a key of Herdr's known agents (default: the `agent` setting), a model passed as `--model`, and extra arguments as a list. Claude Code starts with `--no-chrome`, so a Run does not get your own browser; put `--chrome` in `args` to give it. |
 | `prompt` | Agent kind: the first message, with variables. |
 | `command` | Script kind: the shell command, with variables. |
 | `workspace` | `worktree` (a new git worktree per Run) or `folder` (the folder as it is). |
@@ -184,7 +184,7 @@ Commands: `mod.open:automation` opens or closes the dialog. Toasts carry `pane.f
 Every command line is in [shell.js](mods/automation/shell.js). User values go in as arguments or environment variables, never pasted into shell text.
 
 - `sh`, through `env`: the Check, pre- and post-script (`sh -c <inline>`, or the file as a program), and a script Run's command in its tab (`env HERDR_AUTO_…=… sh -c 'sh -c "$1"; printf "%s" "$?" > "$2"'`), which writes the exit code to the Run's folder.
-- The agent: the `run` command of its entry in Herdr's known agents, then `--session-id` and `--add-dir` for Claude Code, `--model` and your `args`, in the Run's tab. Resume conversation runs Claude Code's `run` command with `--resume <session id>` in a new tab.
+- The agent: the `run` command of its entry in Herdr's known agents, then `--session-id`, `--no-chrome` (unless `args` has `--chrome`) and `--add-dir` for Claude Code, `--model` and your `args`, in the Run's tab. Resume conversation runs Claude Code's `run` command with `--resume <session id>` in a new tab.
 - `git`, in your repositories and with your own git configuration, as your own git commands run, every call with `-c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat -c protocol.ext.allow=never -c diff.external=` (fsmonitor, hooks, pager, external diff and the `ext` protocol off; credential helpers and ssh stay yours, so fetch works with your remotes): `rev-parse` to find the repository, its commit and branch (the form, each Run, local git Triggers every 30 seconds); `remote`, `fetch` (of the remote a remote git Trigger names, else `origin`), `ls-remote --symref` and `worktree add` when a worktree Run starts; `ls-remote` for remote git Triggers every `gitPollInterval`; `status --porcelain` and `rev-list --count` to look at a worktree; `worktree remove`, `worktree prune` and `branch -D` in the purge and Remove worktree.
 - `hc label <terminal> herdr.automation.run=<run id>` when a Run's tab opens, and `hc read <terminal> --lines 200` when it ends; of the screen and history it prints, the last 200 lines are kept.- `herdr-app do tab.new` or `herdr-app do space.new` to open a Run's tab without focus.
 
