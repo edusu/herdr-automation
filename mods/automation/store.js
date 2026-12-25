@@ -102,6 +102,7 @@ export function store(root, io) {
     state: `${root}/state.json`,
     history: `${root}/history`,
     runs: `${root}/runs`,
+    requests: `${root}/requests`,
   };
   const json = (raw) => {
     if (raw === null || raw === undefined) return { raw: null, value: null };
@@ -186,6 +187,21 @@ export function store(root, io) {
     readText: (path) => io.readTextFile(path),
     historyFile: dayFile,
     updateState: (fn) => update(files.state, state, fn),
+    /**
+     * Takes the Run now and Stop that programs outside Herdr left, one JSON file each: they cannot
+     * write state.json as the copies do, since only Herdr's writeTextFile refuses a stale write.
+     * Removing the file is what takes a request, so one its writer withdrew first is not returned.
+     */
+    async takeRequestFiles() {
+      const out = [];
+      for (const name of (await list(files.requests)).filter((n) => n.endsWith(".json")).sort()) {
+        const path = `${files.requests}/${name}`;
+        const { value } = json(await io.readTextFile(path).catch(() => null));
+        try { await io.unlink(path); } catch { continue; }
+        if (isObject(value)) out.push(value);
+      }
+      return out;
+    },
     /** Adds one Run event to the history file of its day. */
     async appendHistory(event) {
       await io.mkdir(files.history, { recursive: true });

@@ -233,6 +233,28 @@ test("Run now and Stop from any copy are done by the leader", async (t) => {
   assert.deepEqual((await s.readState()).requests, {});
 });
 
+test("Run now and Stop left as files are carried out once, and an old or broken one is only removed", async (t) => {
+  const { s, host, now, make } = await setup(t, [every], at(25, 9, 1));
+  const leader = make("first");
+  await tick(leader);
+  await io.mkdir(s.files.requests, { recursive: true });
+  const leave = (name, request) => io.writeTextFile(`${s.files.requests}/${name}`, typeof request === "string" ? request : JSON.stringify(request), null);
+  await leave("a.json", { type: "run", automation: "e", at: now() });
+  await leave("b.json", { type: "run", automation: "e", at: now() - 3 * 60000 });
+  await leave("c.json", { type: "run", automation: "e" });
+  await leave("d.json", "{");
+  await leave("e.tmp", "half");
+  await tick(leader);
+  assert.equal(host.opened.length, 1);
+  assert.deepEqual(await io.readdir(s.files.requests), ["e.tmp"]);
+  const [run] = Object.values((await s.readState()).runs);
+  assert.equal(run.trigger, "manual");
+  await leave("f.json", { type: "stop", run: run.id, at: now() });
+  await tick(leader);
+  assert.equal((await s.readState()).last.e.status, "stopped");
+  assert.deepEqual(host.killed, [run.terminal]);
+});
+
 test("a Run going on survives an engine restart and is not started twice", async (t) => {
   const { s, host, now, make } = await setup(t, [every], at(25, 9, 14));
   const before = make("before");

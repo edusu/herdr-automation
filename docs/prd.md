@@ -59,7 +59,7 @@ Rules:
 - **Overlap**: a Trigger that fires while that Automation's previous Run is still going is skipped and recorded. Nothing is queued.
 - **Catch-up**: a scheduled time that passed while Herdr was closed starts once, late, if it is within `catchUp`; otherwise it is recorded as `missed`. Default `catchUp`: 2 hours for daily and weekday schedules, none for "every N minutes" and cron.
 - **Pauses**: a switch per Automation and one for everything. What comes due while paused is recorded as skipped and is not replayed.
-- **Several Herdr windows**: only one copy of the mod fires Runs (a lease in Herdr's shared state); the others only show. Run now and Stop from any copy are requests in `state.json` that the leader carries out.
+- **Several Herdr windows**: only one copy of the mod fires Runs (a lease in Herdr's shared state); the others only show. Run now and Stop from any copy are requests in `state.json` that the leader carries out. A program outside Herdr leaves them as files in `requests/`, because it cannot write `state.json` without risking a change of the engine's.
 
 Run statuses: `running`, `blocked`, `ok`, `failed`, `timed out`, `stopped`, `closed`, `skipped` (with a reason: check, overlap, paused), `missed`.
 

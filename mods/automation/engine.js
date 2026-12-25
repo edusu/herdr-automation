@@ -120,7 +120,7 @@ export function createEngine({ store, host, lease, id, settings, now = Date.now 
   };
   // Every firing starts on its own; the overlap rule in startRun decides between them.
   const start = (a, trigger, due, fired) => spawn(`start:${seq++}`, () => startRun(ctx, a, trigger, due, fired));
-  const stop = (run) => spawn(`end:${run.id}`, () => finishRun(ctx, run, { status: "stopped", reason: "Stopped from the panel" }));
+  const stop = (run) => spawn(`end:${run.id}`, () => finishRun(ctx, run, { status: "stopped", reason: "Stopped by hand" }));
   const paused = (doc, a) => doc.paused || a.enabled === false;
 
   /** Whether this copy fires Runs: it holds a live lease, renewed at half its life, or takes a free one. */
@@ -240,18 +240,19 @@ export function createEngine({ store, host, lease, id, settings, now = Date.now 
   }
 
   // Run now and Stop that copies wrote in state.json for the leader, since a copy in the dialog
-  // is cancelled soon after the dialog closes.
+  // is cancelled soon after the dialog closes; and those programs outside Herdr left as files.
   async function takeRequests(doc, state) {
     const ids = Object.keys(state.requests);
-    if (!ids.length) return;
     let taken = [];
-    await store.updateState((s) => {
+    if (ids.length) await store.updateState((s) => {
       taken = ids.filter((k) => s.requests[k]).map((k) => s.requests[k]);
       const requests = { ...s.requests };
       for (const k of ids) delete requests[k];
       return taken.length ? { ...s, requests } : s;
     });
-    for (const r of taken) {
+    // One left while Herdr was closed must not run hours later.
+    const recent = (r) => typeof r.at === "number" && Math.abs(now() - r.at) <= GRACE_MS;
+    for (const r of [...taken, ...(await store.takeRequestFiles()).filter(recent)]) {
       const a = doc.automations.find((x) => x.id === r.automation), run = state.runs[r.run];
       if (r.type === "run" && a) start(a, "manual");
       if (r.type === "stop" && run) stop(run);

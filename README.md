@@ -161,6 +161,7 @@ Everything the mod writes is in `~/.config/herdr-app/data/automation/`, never in
 - `automations.json`: `{ "paused": false, "groups": [...], "automations": [...] }`, where `groups` lists the group paths, so an empty one stays. Read again every 5 seconds.
 - `history/<YYYY-MM-DD>.jsonl`: one line per Run event, kept for `historyRetention`.
 - `runs/<run id>/`: `automation.json` (the definition when the Run started, for the record), `check.txt`, `pre.txt`, `post.txt` and their `.err.txt`, `tail.txt` (the terminal's last 200 lines), `exit` (a script's exit code) and `out/result.md`. Removed with its history.
+- `requests/<name>.json`: Run now and Stop asked by a program outside Herdr, such as `{"type": "run", "automation": "<id>", "at": <ms>}` or `{"type": "stop", "run": "<run id>", "at": <ms>}`, with `at` the current time. Write the file under another name and rename it to `.json`. The next tick removes it and acts on it; one more than 2 minutes old is removed and ignored. Removing it first takes the request back.
 - `state.json`: what the engine remembers between starts: Runs going, the last Run of each Automation, each Automation's live tab, the last time checked, the last commit seen, worktrees to purge, the groups folded in the list, and Run now and Stop waiting for the leader.
 
 Commands: `mod.open:automation` opens or closes the dialog. Toasts carry `pane.focus` or `agent.focus` for the Run's terminal, or `mod.open` for the dialog.
